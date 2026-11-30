@@ -1,0 +1,156 @@
+{
+    "root_dir": "data/datasets/10_prosumers_diverse",
+    "scenarios": {
+        "start_date": "2023-01-01 00:00:00",
+        "end_date": "2026-06-29 23:00:00",
+        "episode_len": 48,
+        "episode_sampling": "sequential",
+        "local_tz": "Europe/London"
+    },
+    "data": {
+        "weather": "weather.csv",
+        "pricing": "grid_cost_coefficient.csv",
+        "forecasting": "forecasts.npz",
+        "prosumers": "/home/equipo/projects/hp2cdt/deployments/marl-energy/setup"
+    },
+    "dt": {
+        "control_interval_seconds": 3600.0,
+        "measure_interval_seconds": 1,
+        "regime": "synchronous",
+        "action_timeout_seconds": 5.0,
+        "connect_timeout_seconds": 120.0,
+        "time_scale": 720.0,
+        "hold_last_action": true
+    },
+    "cost": {
+        "k_battery_degradation": 0.0152,
+        "k_comfort": 1.0,
+        "delta_temp": 2.0,
+        "price_public_ev_charge": 0.8,
+        "price_saved_energy": 0.13,
+        "reward_scale_factor": 1.0,
+        "subtract_exogenous": true
+    },
+    "safety": {
+        "ev_mobility_shield": true
+    },
+    "observations": {
+        "hour_sin": {
+            "active": true
+        },
+        "hour_cos": {
+            "active": true
+        },
+        "is_weekend": {
+            "active": true
+        },
+        "p_imp": {
+            "active": true
+        },
+        "p_exp": {
+            "active": true
+        },
+        "p_min_12h": {
+            "active": true
+        },
+        "p_max_12h": {
+            "active": true
+        },
+        "p_trend_3h": {
+            "active": true
+        },
+        "net_exo_load": {
+            "active": true
+        },
+        "net_exo_load_mean_5h": {
+            "active": true
+        },
+        "error": {
+            "active": true
+        },
+        "error_int": {
+            "active": true
+        },
+        "error_der": {
+            "active": true
+        },
+        "dText": {
+            "active": true
+        },
+        "dText_mean_6h": {
+            "active": true
+        },
+        "solar_ghi": {
+            "active": true
+        },
+        "solar_ghi_mean_6h": {
+            "active": true
+        },
+        "sp_step": {
+            "active": true
+        },
+        "t_sp_change": {
+            "active": true
+        },
+        "a_th_prev": {
+            "active": false
+        },
+        "ev_avail": {
+            "active": true
+        },
+        "ev_soc_frac": {
+            "active": true
+        },
+        "ev_soc_req_frac": {
+            "active": true
+        },
+        "ev_time_to_dep": {
+            "active": true
+        },
+        "ev_charge_hours_left": {
+            "active": true
+        },
+        "p_min_before_dep": {
+            "active": true
+        },
+        "pv_installed_capacity": {
+            "active": true
+        },
+        "ev_usable_capacity": {
+            "active": true
+        },
+        "ev_b_in_max": {
+            "active": true
+        },
+        "ev_b_out_max": {
+            "active": true
+        },
+        "ev_rt_eff": {
+            "active": true
+        },
+        "hp_rated_power": {
+            "active": true
+        },
+        "hp_cop": {
+            "active": true
+        },
+        "building_thermal_capacitance": {
+            "active": true
+        },
+        "building_ua_coeff": {
+            "active": true
+        },
+        "building_solar_gain": {
+            "active": true
+        }
+    },
+    "feature_scales": {
+        "price_ref": 0.417,
+        "net_load_ref": 1.88,
+        "hours_ref": 36.0,
+        "setpoint_horizon": 36.0,
+        "temp_ref": 21.5,
+        "ghi_ref": 1000.0,
+        "clip": 5.0
+    }
+}

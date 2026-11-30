@@ -1,0 +1,44 @@
+[project]
+name = "marl-der-env"
+version = "8.0.0"
+description = "Multi-agent DER environment: houses with heat pumps, PV and EVs (environment semantics v8)"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "numpy",
+    "pandas>=3.1,<4",
+    "gymnasium",
+    "marl-der-interface @ git+https://github.com/isfons/marl-der-interface@v0.3.0",
+]
+
+[project.optional-dependencies]
+forecast = ["torch", "matplotlib", "tqdm"]
+data = ["pvlib"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[dependency-groups]
+dev = ["pytest", "ruff>=0.15.21"]
+
+[tool.ruff]
+extend-exclude = ["*.md"]
+
+[tool.ruff.format]
+preview = true
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "BLE", "RUF", "PERF", "C4", "TRY"]
+ignore = [
+    "E501",    # line length: the formatter owns it; long strings/docstrings remain
+    "TRY003",  # raise ValueError(f"...") is idiomatic here
+    "TRY300",  # return-inside-try: stylistic
+    "TRY301",  # raise-within-try: stylistic
+    "RUF001", "RUF002", "RUF003",  # math symbols (×, ≤, …) in strings/docstrings
+]
+
+[tool.pytest.ini_options]
+filterwarnings = ["error::pandas.errors.Pandas4Warning"]
