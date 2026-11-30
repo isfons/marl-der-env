@@ -166,4 +166,3 @@ class Measurements:
         for name in _HOUSE_FIELDS:
             values[name] = values[name][agent_idx : agent_idx + 1]
         return Measurements(**values)
-

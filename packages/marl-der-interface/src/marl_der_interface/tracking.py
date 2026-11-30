@@ -72,7 +72,9 @@ class TrackingErrorFilter:
             raise RuntimeError("update must be called before reading the state.")
         return self._state
 
-    def update(self, step: int, error: ArrayLike, offset: ArrayLike = 0.0) -> ErrorState:
+    def update(
+        self, step: int, error: ArrayLike, offset: ArrayLike = 0.0
+    ) -> ErrorState:
         """Add the error of ``step`` and return the state.
 
         Parameters
@@ -93,7 +95,9 @@ class TrackingErrorFilter:
         error = np.asarray(error, dtype=np.float32)
         previous = self._errors[-1] if self._errors else np.zeros_like(error)
         self._errors.append(error)
-        self._offsets.append(np.broadcast_to(np.asarray(offset, np.float64), error.shape))
+        self._offsets.append(
+            np.broadcast_to(np.asarray(offset, np.float64), error.shape)
+        )
         offsets = self._offsets[0]
         for past in list(self._offsets)[1:]:
             offsets = offsets + past  # oldest first

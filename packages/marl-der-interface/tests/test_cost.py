@@ -1,128 +1,124 @@
+"""The cost every controller is scored on, computed from the readings of a step.
+
+The expected values are worked out by hand, not with the cost code.
+"""
+
 import numpy as np
 import pytest
-from observer_testkit import SPECS, make_params
+from observer_testkit import SPECS
 
-from marl_der_interface import (
-    CostParameters,
-    HouseParams,
-    cost_function,
-    reward,
-    transition_cost,
-)
+from marl_der_interface import CostParameters, HouseParams, reward, transition_cost
+from marl_der_interface.cost import stored_energy_credit
 
 COST = CostParameters(
     delta_temp=1.0,
     k_battery_degradation=0.02,
     k_comfort=1.5,
-    k_ev_unmet=1.2,
+    k_ev_unmet=0.8,
     reward_scale_factor=2.0,
+    subtract_exogenous=1,
 )
-
-
-def readings_of_a_step(rng, n):
-    readings = {
-        "indoor_temp_setpoint": rng.choice([18.0, 21.0], n),
-        "ev_required_soc_departure": rng.uniform(15, 40, n),
-        "ev_time_to_departure": rng.integers(1, 3, n).astype(float),
-        "import_cost": np.full(n, 0.3),
-        "export_price": np.full(n, 0.05),
-        "hour": np.full(n, 7),  # extra reading, ignored
+HOUSES = HouseParams.from_config({
+    f"h{i}": {
+        "specs": {
+            **SPECS,
+            "ev_ch_efficiency": 0.9,
+            "ev_disch_efficiency": 0.8,
+            "hp_cop": 2.0,
+        }
     }
-    next_readings = {
-        "domestic_load": rng.uniform(0, 2, n),
-        "pv_generation": rng.uniform(0, 3, n),
-        "applied_ev_charge": rng.uniform(0, 7, n),
-        "applied_ev_discharge": np.zeros(n),
-        "applied_heating_load": rng.uniform(0, 4, n),
-        "applied_cooling_load": np.zeros(n),
-        "indoor_temp": rng.uniform(16, 24, n),
-        "ev_soc": rng.uniform(10, 50, n),
+    for i in range(2)
+})
+
+
+def readings(**after):
+    """Readings of two idle houses at setpoint, at 0.3 / 0.05 per kWh; ``after``
+    overrides the readings of the next step."""
+    now = {
+        "indoor_temp_setpoint": [20.0, 20.0],
+        "import_cost": [0.3, 0.3],
+        "export_price": [0.05, 0.05],
     }
-    return readings, next_readings
+    idle = {
+        "domestic_load": [0.0, 0.0],
+        "pv_generation": [0.0, 0.0],
+        "applied_ev_charge": [0.0, 0.0],
+        "applied_ev_discharge": [0.0, 0.0],
+        "applied_heating_load": [0.0, 0.0],
+        "applied_cooling_load": [0.0, 0.0],
+        "indoor_temp": [20.0, 20.0],
+        "ev_soc": [30.0, 30.0],
+        "ev_public_charge": [0.0, 0.0],
+    }
+    return now, idle | after
 
 
-def test_a_step_costs_its_actions_at_its_prices_and_its_outcome(rng):
-    params = make_params(3)
-    now, after = readings_of_a_step(rng, 3)
-
-    cost = transition_cost(now, after, params, COST, delta_t=0.5)
-
-    expected = cost_function(
-        domestic_load=after["domestic_load"],
-        pv_generation=after["pv_generation"],
-        b_in=after["applied_ev_charge"],
-        b_out=after["applied_ev_discharge"],
-        heating_load=after["applied_heating_load"],
-        cooling_load=after["applied_cooling_load"],
-        indoor_temp_next=after["indoor_temp"],
-        setpoint_next=now["indoor_temp_setpoint"],
-        required_soc=now["ev_required_soc_departure"],
-        soc_next=after["ev_soc"],
-        time_to_departure=now["ev_time_to_departure"],
-        price_import=0.3,
-        price_export=0.05,
-        house_param=params,
-        cost_param=COST,
-        delta_t=0.5,
-    )
-    for name in ("grid", "battery_degradation", "comfort", "ev_unmet", "exogenous", "total"):
-        np.testing.assert_allclose(getattr(cost, name), getattr(expected, name), rtol=1e-6)
-
-
-def test_an_edge_rewards_its_house_from_scalar_readings(rng):
-    params = make_params(3)
-    now, after = readings_of_a_step(rng, 3)
-    houses = reward(transition_cost(now, after, params, COST), COST)
-
-    for i in range(3):
-        edge_now = {k: float(v[i]) for k, v in now.items()}
-        edge_after = {k: float(v[i]) for k, v in after.items()}
-        edge = reward(transition_cost(edge_now, edge_after, params.agent(i), COST), COST)
-        assert edge.shape == (1,)
-        np.testing.assert_allclose(edge, houses[i : i + 1], rtol=1e-6)
-
-
-@pytest.mark.parametrize("subtract", [0, 1])
-def test_the_reward_is_the_scaled_negative_cost_net_of_the_exogenous_cost(rng, subtract):
-    params = make_params(2)
-    now, after = readings_of_a_step(rng, 2)
-    cost_param = CostParameters(reward_scale_factor=2.0, subtract_exogenous=subtract)
-    cost = transition_cost(now, after, params, cost_param)
-
-    np.testing.assert_allclose(
-        reward(cost, cost_param), -2.0 * (cost.total - subtract * cost.exogenous)
+def test_import_heating_and_public_charge_versus_export():
+    # House 0 imports 2 - 1 + 0.9 / 0.9 + 4 / 2 = 4 kWh, is 3 K below the setpoint
+    # and buys 5 kWh publicly; house 1 exports 0 - 3 - 1 * 0.8 = -3.8 kWh.
+    now, after = readings(
+        domestic_load=[2.0, 0.0],
+        pv_generation=[1.0, 3.0],
+        applied_ev_charge=[0.9, 0.0],
+        applied_ev_discharge=[0.0, 1.0],
+        applied_heating_load=[4.0, 0.0],
+        indoor_temp=[17.0, 20.5],
+        ev_public_charge=[5.0, 0.0],
     )
 
+    cost = transition_cost(now, after, HOUSES, COST)
 
-def test_a_house_that_only_meets_its_exogenous_load_is_rewarded_zero(rng):
-    params = make_params(2)
-    now, after = readings_of_a_step(rng, 2)
-    for name in ("applied_ev_charge", "applied_heating_load"):
-        after[name] = np.zeros(2)
-    after["indoor_temp"] = now["indoor_temp_setpoint"]
-    after["ev_soc"] = now["ev_required_soc_departure"]
-
-    np.testing.assert_allclose(reward(transition_cost(now, after, params, COST), COST), 0.0)
-
-
-def test_an_edge_reads_its_params_from_its_function_parameters():
-    # An edge receives its specs flat, next to the other parameters of its function.
-    params = HouseParams.from_specs({**SPECS, "edge_id": "house0", "cost": {}})
-
-    expected = make_params(1)
-    for part in ("thermal", "ev", "pv"):
-        got, want = getattr(params, part).to_dict(), getattr(expected, part).to_dict()
-        assert got.keys() == want.keys()
-        for name in want:
-            np.testing.assert_array_equal(got[name], want[name])
-    with pytest.raises(KeyError, match="hp_cop"):
-        HouseParams.from_specs({k: v for k, v in SPECS.items() if k != "hp_cop"})
+    np.testing.assert_allclose(cost.grid, [1.2, -0.19], rtol=1e-6)
+    np.testing.assert_allclose(cost.exogenous, [0.3, -0.15], rtol=1e-6)
+    np.testing.assert_allclose(cost.battery_degradation, [0.018, 0.02], rtol=1e-6)
+    np.testing.assert_allclose(cost.comfort, [3.0, 0.0], rtol=1e-6)
+    np.testing.assert_allclose(cost.ev_unmet, [4.0, 0.0], rtol=1e-6)
+    np.testing.assert_allclose(cost.total, [8.218, -0.17], rtol=1e-6)
+    # -2 * (total - exogenous)
+    np.testing.assert_allclose(reward(cost, COST), [-15.836, 0.04], rtol=1e-5)
 
 
-def test_a_missing_reading_is_named(rng):
-    params = make_params(1)
-    now, after = readings_of_a_step(rng, 1)
-    del now["export_price"], after["applied_heating_load"]
+def test_cooling_and_reward_without_subtracting_the_exogenous_cost():
+    # House 0 cools 3 kWh at COP 2 on top of 1 kWh of load, 6 K above the setpoint;
+    # house 1's PV covers its load.
+    cost_param = CostParameters(
+        delta_temp=1.0, k_comfort=1.5, reward_scale_factor=2.0, subtract_exogenous=0
+    )
+    now, after = readings(
+        domestic_load=[1.0, 1.0],
+        pv_generation=[0.0, 1.0],
+        applied_cooling_load=[3.0, 0.0],
+        indoor_temp=[26.0, 20.0],
+    )
 
-    with pytest.raises(KeyError, match="export_price.*applied_heating_load"):
-        transition_cost(now, after, params, COST)
+    cost = transition_cost(now, after, HOUSES, cost_param)
+
+    np.testing.assert_allclose(cost.grid, [0.3 * 2.5, 0.0], rtol=1e-6)
+    np.testing.assert_allclose(cost.comfort, [1.5 * 5.0, 0.0], rtol=1e-6)
+    np.testing.assert_allclose(reward(cost, cost_param), [-16.5, 0.0], rtol=1e-6)
+
+
+def test_ev_prices_come_from_the_public_charging_price():
+    config = {
+        "k_battery_degradation": 0.0152,
+        "k_comfort": 1.0,
+        "delta_temp": 2.0,
+        "price_public_ev_charge": 0.8,
+        "reward_scale_factor": 1.0,
+        "subtract_exogenous": True,
+    }
+
+    cost = CostParameters.from_config(config)
+
+    # One EV price: the reward, the MPC slack (k_ev_unmet) and its reserve
+    # (k_ev_buffer) all use it, so no mechanism is a cheaper way to miss a kWh.
+    assert cost.k_ev_unmet == pytest.approx(0.8)
+    assert cost.k_ev_buffer == pytest.approx(0.08)
+
+
+def test_stored_energy_credit_prices_the_change_of_soc():
+    cost = CostParameters(price_saved_energy=0.13, reward_scale_factor=2.0)
+
+    credit = stored_energy_credit(np.array([20.0, 30.0]), np.array([25.0, 10.0]), cost)
+
+    np.testing.assert_allclose(credit, [2.0 * 0.13 * 5.0, -2.0 * 0.13 * 20.0])

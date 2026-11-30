@@ -10,13 +10,10 @@ from marl_der_interface.params import BaseParams, HouseParams
 
 # TODO (FOR ME): improve documentation
 
-EV_HASSLE_FACTOR: float = 1.5
 EV_BUFFER_STRESS_FACTOR: float = 0.1
 
 DECISION_READINGS = (
     "indoor_temp_setpoint",
-    "ev_required_soc_departure",
-    "ev_time_to_departure",
     "import_cost",
     "export_price",
 )
@@ -31,6 +28,7 @@ OUTCOME_READINGS = (
     "applied_cooling_load",
     "indoor_temp",
     "ev_soc",
+    "ev_public_charge",
 )
 """Readings of the next step that its cost uses: the flows metered over the step
 and the state it ends in."""
@@ -86,7 +84,9 @@ class CostParameters:
     @classmethod
     def from_config(cls, config: dict) -> "CostParameters":
         """Create a CostParameters object from a config dictionary."""
-        k_ev_unmet = config["price_public_ev_charge"] * EV_HASSLE_FACTOR
+        k_ev_unmet = config["price_public_ev_charge"] * config.get(
+            "ev_unmet_penalty_factor", 1.0
+        )
         k_ev_buffer = k_ev_unmet * EV_BUFFER_STRESS_FACTOR
         return CostParameters(
             k_battery_degradation=config["k_battery_degradation"],
@@ -139,15 +139,6 @@ def comfort_violation(
     return np.maximum(np.abs(indoor_temp_next - setpoint_next) - delta_temp, 0.0)
 
 
-def ev_unmet_demand(
-    required_soc: NDArray, soc_next: NDArray, time_to_departure: NDArray
-) -> NDArray:
-    """Compute the EV unmet demand [kWh]. Non-zero only if the EV is departing at the next timestep."""
-    return np.maximum(required_soc - soc_next, 0.0) * (time_to_departure == 1.0).astype(
-        float
-    )
-
-
 def cost_function(
     domestic_load: NDArray,
     pv_generation: NDArray,
@@ -157,9 +148,7 @@ def cost_function(
     cooling_load: NDArray,
     indoor_temp_next: NDArray,
     setpoint_next: NDArray,
-    required_soc: NDArray,
-    soc_next: NDArray,
-    time_to_departure: NDArray,
+    ev_public_charge: NDArray,
     price_import: float,
     price_export: float,
     house_param: HouseParams,
@@ -185,9 +174,7 @@ def cost_function(
         * comfort_violation(indoor_temp_next, setpoint_next, cost_param.delta_temp)
         * delta_t
     )
-    ev_unmet = cost_param.k_ev_unmet * ev_unmet_demand(
-        required_soc, soc_next, time_to_departure
-    )
+    ev_unmet = cost_param.k_ev_unmet * ev_public_charge
 
     total = grid + battery_degradation + comfort + ev_unmet
 
@@ -251,9 +238,7 @@ def transition_cost(
         cooling_load=after("applied_cooling_load"),
         indoor_temp_next=after("indoor_temp"),
         setpoint_next=now("indoor_temp_setpoint"),
-        required_soc=now("ev_required_soc_departure"),
-        soc_next=after("ev_soc"),
-        time_to_departure=now("ev_time_to_departure"),
+        ev_public_charge=after("ev_public_charge"),
         price_import=now("import_cost"),
         price_export=now("export_price"),
         house_param=house_param,

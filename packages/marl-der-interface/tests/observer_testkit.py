@@ -29,17 +29,14 @@ FRACTIONS = ("ev_ch_efficiency", "ev_disch_efficiency", "ev_battery_soc_min_frac
 
 def make_params(n: int) -> HouseParams:
     """Return ``n`` houses whose specs differ, as an edge reads them from its setup."""
-    return HouseParams.from_config(
-        {
-            f"house{i}": {
-                "specs": {
-                    k: v if k in FRACTIONS else v * (1 + 0.05 * i)
-                    for k, v in SPECS.items()
-                }
+    return HouseParams.from_config({
+        f"house{i}": {
+            "specs": {
+                k: v if k in FRACTIONS else v * (1 + 0.05 * i) for k, v in SPECS.items()
             }
-            for i in range(n)
         }
-    )
+        for i in range(n)
+    })
 
 
 def make_inputs(n: int, step: int, rng: np.random.Generator):
@@ -66,4 +63,3 @@ def make_inputs(n: int, step: int, rng: np.random.Generator):
 
 def make_measurements(n: int, step: int, rng: np.random.Generator) -> Measurements:
     return Measurements.from_readings(step, *make_inputs(n, step, rng))
-
