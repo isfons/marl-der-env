@@ -6,8 +6,9 @@ and its HP2CDT edges. It requires Python 3.10+ and NumPy.
 
 ## Install
 
+Lives in the marl-der-env repo. 
 ```bash
-pip install "marl-der-interface @ git+https://github.com/isfons/marl-der-interface@v0.3.0"
+pip install "marl-der-interface @ git+https://github.com/isfons/marl-der-env@interface-v0.3.0#subdirectory=packages/marl-der-interface"
 ```
 |Version|Compatibility with `MARL_energy_flexibility` repo|
 |-------|-----------|

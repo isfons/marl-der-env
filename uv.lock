@@ -10,6 +10,12 @@ resolution-markers = [
     "python_full_version < '3.14' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 
+[manifest]
+members = [
+    "marl-der-env",
+    "marl-der-interface",
+]
+
 [[package]]
 name = "certifi"
 version = "2026.11.20"
@@ -619,7 +625,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "gymnasium" },
-    { name = "marl-der-interface", git = "https://github.com/isfons/marl-der-interface?rev=v0.3.0" },
+    { name = "marl-der-interface", editable = "packages/marl-der-interface" },
     { name = "matplotlib", marker = "extra == 'forecast'" },
     { name = "numpy" },
     { name = "pandas", specifier = ">=3.1,<4" },
@@ -638,10 +644,13 @@ dev = [
 [[package]]
 name = "marl-der-interface"
 version = "0.3.0"
-source = { git = "https://github.com/isfons/marl-der-interface?rev=v0.3.0#77a5c92922b110709b6b0060ac7685778a101765" }
+source = { editable = "packages/marl-der-interface" }
 dependencies = [
     { name = "numpy" },
 ]
+
+[package.metadata]
+requires-dist = [{ name = "numpy" }]
 
 [[package]]
 name = "matplotlib"

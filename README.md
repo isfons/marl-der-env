@@ -5,10 +5,16 @@ A multi-agent environment for simulating residential energy prosumers connected 
 ## Install
 
 ```sh
-pip install "marl-der-env @ git+https://github.com/isfons/marl-der-env@v8.0.0"
+pip install "marl-der-env @ git+https://github.com/isfons/marl-der-env@env-v8.0.0"
 ```
 
 Extras: `[forecast]` for forecaster retraining; `[data]` for dataset generation.
+
+## Packages in this repo
+|Package|Description|Version|
+|-------|-----------|-------|
+|interface|Feature engineering: preprocessing environment state and forecasts into observation features.|interface=0.3.0|
+|env|Simulation envirionment: dynamic model of a residential energy microgrid of prosumers.|environment semantics=8.0.0|
 
 ## Quick start
 
