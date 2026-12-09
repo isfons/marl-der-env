@@ -1,6 +1,6 @@
 [project]
 name = "marl-der-env"
-version = "8.0.0"
+version = "8.0.1"
 description = "Multi-agent DER environment: houses with heat pumps, PV and EVs (environment semantics v8)"
 requires-python = ">=3.12,<3.15"
 dependencies = [

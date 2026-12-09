@@ -5,7 +5,7 @@ A multi-agent environment for simulating residential energy prosumers connected 
 ## Install
 
 ```sh
-pip install "marl-der-env @ git+https://github.com/isfons/marl-der-env@env-v8.0.0"
+pip install "marl-der-env @ git+https://github.com/isfons/marl-der-env@env-v8.0.1"
 ```
 
 Extras: `[forecast]` for forecaster retraining; `[data]` for dataset generation.
