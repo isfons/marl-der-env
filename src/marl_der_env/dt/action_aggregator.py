@@ -42,25 +42,21 @@ class ActionBuffer:
         self._complete = threading.Condition(self._lock)
 
     def get_action(self, agent_id: str, step: int) -> tuple[NDArray, bool]:
-        """Return action for agent_id at one timestep."""
-        indv_action_list = self._actions.get(agent_id)
-        # If no action has been received yet, return default
-        if not indv_action_list:
-            return self.default_action, False
-        step_ids = [action.step_id for action in indv_action_list]
-        actions = [action.action for action in indv_action_list]
-        mask = np.array(step_ids) == step
-        # If an action has been queued but not for this step, return default or last action
-        if not np.any(mask):
+        """Return the action of ``agent_id`` for ``step`` and whether it is fresh.
+
+        Without a queued action for ``step``, the last applied action is repeated
+        (``hold_last_action``) or the default action is used, marked not fresh.
+        """
+        queued = next(
+            (a.action for a in self._actions.get(agent_id, []) if a.step_id == step),
+            None,
+        )
+        if queued is None:
             if self.hold_last_action:
-                last_action = self._last_actions.get(agent_id, self.default_action)
-                return last_action, False
-            else:
-                return self.default_action, False
-        # If an action has been queued and is to be applied at this step, return it
-        indv_action = actions[np.where(mask)[0][0]]
-        self._last_actions[agent_id] = indv_action
-        return indv_action, True
+                return self._last_actions.get(agent_id, self.default_action), False
+            return self.default_action, False
+        self._last_actions[agent_id] = queued
+        return queued, True
 
     def joint_action(self, step: int) -> tuple[NDArray, NDArray]:
         """Return action matrix expected by DERMultiAgentEnv."""
