@@ -1,0 +1,265 @@
+{
+    "global-properties": {
+        "type": "edge",
+        "label": "house8",
+        "window-size": 3,
+        "comms": {
+            "driver": "es.bsc.hp2c.edge.comm.EnvironmentComm",
+            "ip": "0.0.0.0",
+            "port": 21008
+        },
+        "geo-data": {
+            "position": {
+                "x": 41.384296,
+                "y": 2.156228
+            },
+            "connections": []
+        }
+    },
+    "devices": [
+        {
+            "label": "EVBattery",
+            "driver": "es.bsc.hp2c.edge.generic.GenericIODevice",
+            "driver-dt": "es.bsc.hp2c.server.device.VirtualGenericIO",
+            "position": {
+                "x": 0,
+                "y": 0
+            },
+            "properties": {
+                "kind": "EVBattery",
+                "sub-labels": [
+                    "ev_soc",
+                    "ev_availability",
+                    "ev_time_to_departure",
+                    "ev_required_soc_departure",
+                    "action_ev",
+                    "applied_ev_charge",
+                    "applied_ev_discharge",
+                    "ev_public_charge"
+                ],
+                "specs": {
+                    "ev_ch_efficiency": 0.93,
+                    "ev_disch_efficiency": 0.92,
+                    "ev_b_in_max": 5.2,
+                    "ev_b_out_max": 4.9,
+                    "ev_battery_capacity": 79.7,
+                    "ev_battery_soc_min_fraction": 0.14,
+                    "ev_consumption": 17.4
+                }
+            }
+        },
+        {
+            "label": "Thermostat",
+            "driver": "es.bsc.hp2c.edge.generic.GenericIODevice",
+            "driver-dt": "es.bsc.hp2c.server.device.VirtualGenericIO",
+            "position": {
+                "x": 0,
+                "y": 0
+            },
+            "properties": {
+                "kind": "Thermostat",
+                "sub-labels": [
+                    "indoor_temp",
+                    "indoor_temp_setpoint",
+                    "action_thermal",
+                    "applied_heating_load",
+                    "applied_cooling_load"
+                ],
+                "specs": {
+                    "building_thermal_capacitance": 2.06,
+                    "building_thermal_resistance": 10.4,
+                    "building_solar_gain": 0.001984,
+                    "hp_rated_power": 5.1,
+                    "hp_cop": 3.7
+                }
+            }
+        },
+        {
+            "label": "Clock",
+            "driver": "es.bsc.hp2c.edge.generic.GenericSensor",
+            "driver-dt": "es.bsc.hp2c.server.device.VirtualGenericSensor",
+            "position": {
+                "x": 0,
+                "y": 0
+            },
+            "properties": {
+                "kind": "Clock",
+                "sub-labels": [
+                    "year",
+                    "month",
+                    "day",
+                    "hour",
+                    "dayofweek",
+                    "utc_offset"
+                ],
+                "amqp-trigger": "onRead"
+            }
+        },
+        {
+            "label": "EnergyMonitor",
+            "driver": "es.bsc.hp2c.edge.generic.GenericSensor",
+            "driver-dt": "es.bsc.hp2c.server.device.VirtualGenericSensor",
+            "position": {
+                "x": 0,
+                "y": 0
+            },
+            "properties": {
+                "kind": "EnergyMonitor",
+                "sub-labels": [
+                    "import_cost",
+                    "export_price",
+                    "domestic_load",
+                    "pv_generation"
+                ],
+                "specs": {
+                    "pv_installed_capacity": 3.0
+                }
+            }
+        },
+        {
+            "label": "WeatherStation",
+            "driver": "es.bsc.hp2c.edge.generic.GenericSensor",
+            "driver-dt": "es.bsc.hp2c.server.device.VirtualGenericSensor",
+            "position": {
+                "x": 0,
+                "y": 0
+            },
+            "properties": {
+                "kind": "WeatherStation",
+                "sub-labels": [
+                    "external_temp",
+                    "solar_ghi"
+                ],
+                "amqp-trigger": "onRead"
+            }
+        },
+        {
+            "label": "RLInfo",
+            "driver": "es.bsc.hp2c.edge.generic.GenericSensor",
+            "driver-dt": "es.bsc.hp2c.server.device.VirtualGenericSensor",
+            "position": {
+                "x": 0,
+                "y": 0
+            },
+            "properties": {
+                "kind": "RLInfo",
+                "sub-labels": [
+                    "episode_id",
+                    "step_id",
+                    "parent_step",
+                    "terminated",
+                    "truncated",
+                    "is_action_fresh"
+                ],
+                "amqp-trigger": "onRead"
+            }
+        }
+    ],
+    "funcs": [
+        {
+            "label": "Agent",
+            "lang": "Python",
+            "parameters": {
+                "sensors": [
+                    "Clock",
+                    "EnergyMonitor",
+                    "EVBattery",
+                    "Thermostat",
+                    "WeatherStation",
+                    "RLInfo"
+                ],
+                "actuators": [
+                    "EVBattery",
+                    "Thermostat"
+                ],
+                "other": {
+                    "module_name": "run_training",
+                    "other_func_parameters": {
+                        "ev_ch_efficiency": 0.93,
+                        "ev_disch_efficiency": 0.92,
+                        "ev_b_in_max": 5.2,
+                        "ev_b_out_max": 4.9,
+                        "ev_battery_capacity": 79.7,
+                        "ev_battery_soc_min_fraction": 0.14,
+                        "ev_consumption": 17.4,
+                        "building_thermal_capacitance": 2.06,
+                        "building_thermal_resistance": 10.4,
+                        "building_solar_gain": 0.001984,
+                        "hp_rated_power": 5.1,
+                        "hp_cop": 3.7,
+                        "pv_installed_capacity": 3.0,
+                        "edge_id": "house8",
+                        "cost": {
+                            "k_battery_degradation": 0.0152,
+                            "k_comfort": 1.0,
+                            "delta_temp": 2.0,
+                            "price_public_ev_charge": 0.8,
+                            "price_saved_energy": 0.13,
+                            "reward_scale_factor": 1.0,
+                            "subtract_exogenous": true
+                        },
+                        "control_interval_seconds": 3600.0,
+                        "observer_spec": {
+                            "names": [
+                                "hour_sin",
+                                "hour_cos",
+                                "is_weekend",
+                                "p_imp",
+                                "p_exp",
+                                "p_min_12h",
+                                "p_max_12h",
+                                "p_trend_3h",
+                                "net_exo_load",
+                                "net_exo_load_mean_5h",
+                                "error",
+                                "error_int",
+                                "error_der",
+                                "dText",
+                                "dText_mean_6h",
+                                "solar_ghi",
+                                "solar_ghi_mean_6h",
+                                "sp_step",
+                                "t_sp_change",
+                                "ev_avail",
+                                "ev_soc_frac",
+                                "ev_soc_req_frac",
+                                "ev_time_to_dep",
+                                "ev_charge_hours_left",
+                                "p_min_before_dep",
+                                "pv_installed_capacity",
+                                "ev_usable_capacity",
+                                "ev_b_in_max",
+                                "ev_b_out_max",
+                                "ev_rt_eff",
+                                "hp_rated_power",
+                                "hp_cop",
+                                "building_thermal_capacitance",
+                                "building_ua_coeff",
+                                "building_solar_gain"
+                            ],
+                            "delta_temp": 2.0,
+                            "scales": {
+                                "price_ref": 0.417,
+                                "net_load_ref": 1.88,
+                                "hours_ref": 36.0,
+                                "setpoint_horizon": 36.0,
+                                "temp_ref": 21.5,
+                                "ghi_ref": 1000.0,
+                                "clip": 5.0
+                            },
+                            "window": 12
+                        }
+                    }
+                }
+            },
+            "trigger": {
+                "type": "onChange",
+                "parameters": {
+                    "trigger-sensor": [
+                        "RLInfo"
+                    ]
+                }
+            }
+        }
+    ]
+}

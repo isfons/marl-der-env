@@ -11,7 +11,7 @@
         "weather": "weather.csv",
         "pricing": "grid_cost_coefficient.csv",
         "forecasting": "forecasts.npz",
-        "prosumers": "/home/equipo/projects/hp2cdt/deployments/marl-energy/setup"
+        "prosumers": "setup"
     },
     "dt": {
         "control_interval_seconds": 3600.0,
@@ -32,7 +32,7 @@
         "subtract_exogenous": true
     },
     "safety": {
-        "ev_mobility_shield": true
+        "ev_mobility_shield": false
     },
     "observations": {
         "hour_sin": {
