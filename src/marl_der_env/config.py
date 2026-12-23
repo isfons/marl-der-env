@@ -7,7 +7,6 @@ from pathlib import Path
 
 from marl_der_interface.params import HOUSE_SPECS
 
-from marl_der_env.constants import ACTUATION_WIRE_LEN
 from marl_der_env.information import resolve_forecast_path
 from marl_der_env.paths import project_root
 
@@ -120,27 +119,15 @@ def build_prosumer_config(setup_dir: str) -> tuple[dict, dict]:
 def check_actuator(device: dict, file: Path) -> None:
     """Raise if an actuator device would break the digital-twin actuation contract.
 
-    Two silent failures are prevented:
-
-    - The action schema is keyed by device ``kind``, but edges address actuators by
-      ``label``. If they differ, the runtime cannot map incoming actuations to action
-      columns and drops every action.
-    - The edge sends ``ACTUATION_WIRE_LEN`` values per actuation
-      (``[action, episode_id, step_id]``). HP2C-DT's ``SimBridgeComm`` turns them into a
-      named object when their count equals the device's number of sub-labels, so the
-      action and its ids would arrive under unrelated sub-label names.
+    The action schema is keyed by device ``kind``, but edges address actuators by
+    ``label``. If they differ, the runtime cannot map incoming actuations to action
+    columns and drops every action.
     """
     props = device["properties"]
     if props["kind"] != device["label"]:
         raise ValueError(
             f"{file}: actuator label {device['label']!r} differs from its kind "
             f"{props['kind']!r}; edges address actuators by label, the action schema by kind."
-        )
-    if len(props["sub-labels"]) == ACTUATION_WIRE_LEN:
-        raise ValueError(
-            f"{file}: actuator {device['label']!r} has {ACTUATION_WIRE_LEN} sub-labels; "
-            f"SimBridgeComm would send its {ACTUATION_WIRE_LEN}-value actuations as a named "
-            "object instead of [action, episode_id, step_id]. Add or remove a sub-label."
         )
 
 
