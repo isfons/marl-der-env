@@ -42,13 +42,13 @@ def test_actuator_with_two_actions_is_rejected():
 @pytest.mark.parametrize(
     ("values", "expected"),
     [
-        ([0.3, 2, 7], (0.3, 2, 7)),  # [action, episode_id, step_id]
-        ([0.3], (0.3, None, None)),  # legacy positional
-        ({"action_ev": 0.3, "ev_soc": None}, (0.3, None, None)),  # named
-        ([None], (None, None, None)),
-        ([0.3, None, 7], (None, None, None)),
-        ({"ev_soc": 1.0}, (None, None, None)),
-        ([0.1, 0.2], (None, None, None)),
+        ([0.3], 0.3),  # positional: one value per actuator
+        ({"action_ev": 0.3, "ev_soc": None}, 0.3),  # named
+        ([0.3, 2, 7], None),  # old [action, episode_id, step_id]: ids now travel in the tag
+        ([None], None),
+        ([0.3, None, 7], None),
+        ({"ev_soc": 1.0}, None),
+        ([0.1, 0.2], None),
     ],
 )
 def test_read_actuation_accepts_the_wire_forms(values, expected):

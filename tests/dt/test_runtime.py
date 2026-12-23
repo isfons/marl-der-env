@@ -39,9 +39,15 @@ def runtime(dt_config) -> DigitalTwinRuntime:
     return rt
 
 
-def actuation(rt: DigitalTwinRuntime, device: str, values: list) -> SimEdgeMessage:
+def actuation(
+    rt: DigitalTwinRuntime, device: str, values: list, tag: dict | None = None
+) -> SimEdgeMessage:
     edge = rt.agent2edge_map[rt.agent_ids[AGENT]]
-    return SimEdgeMessage.build("actuation", edge, {device: values})
+    return SimEdgeMessage.build("actuation", edge, {device: values}, tag=tag)
+
+
+def step_tag(episode: int, step: int) -> dict:
+    return {"episode_id": episode, "step_id": step}
 
 
 def clock_to_utc(clock: dict) -> datetime:
@@ -66,8 +72,9 @@ def test_readings_carry_every_sensor_sub_label_of_each_edge(dt_config, runtime):
 
 def test_per_device_actuations_reach_the_env_as_one_action(runtime):
     episode, step = runtime.episode_id, runtime.sim_step
-    runtime.submit_action(actuation(runtime, "EVBattery", [0.5, episode, step]))
-    runtime.submit_action(actuation(runtime, "Thermostat", [-0.25, episode, step]))
+    tag = step_tag(episode, step)
+    runtime.submit_action(actuation(runtime, "EVBattery", [0.5], tag))
+    runtime.submit_action(actuation(runtime, "Thermostat", [-0.25], tag))
 
     runtime.advance_one_simulation_step()
 
@@ -85,7 +92,7 @@ def test_stale_actuation_is_dropped_and_counted(runtime, lag):
     step = runtime.sim_step + lag[1]
 
     result = runtime.submit_action(
-        actuation(runtime, "EVBattery", [0.5, episode, step])
+        actuation(runtime, "EVBattery", [0.5], step_tag(episode, step))
     )
     runtime.advance_one_simulation_step()
 
@@ -94,14 +101,38 @@ def test_stale_actuation_is_dropped_and_counted(runtime, lag):
     assert not runtime._last_action_mask[AGENT]
 
 
-def test_actuation_without_ids_is_stamped_with_the_current_step(runtime):
+@pytest.mark.parametrize(
+    "tag",
+    [None, {"episode_id": None, "step_id": None}],
+    ids=["no_tag", "null_ids"],
+)
+def test_actuation_without_ids_is_stamped_with_the_current_step(runtime, tag):
     step = runtime.sim_step
 
-    result = runtime.submit_action(actuation(runtime, "Thermostat", [0.3]))
+    result = runtime.submit_action(actuation(runtime, "Thermostat", [0.3], tag))
     runtime.advance_one_simulation_step()
 
     assert result is not None
     assert runtime.env.actions_norm[AGENT, step, TH] == pytest.approx(0.3)
+
+
+def test_step_messages_carry_the_tag_and_full_rl_info(runtime):
+    measurements, _ = runtime.reset(seed=0)
+
+    messages = runtime.build_step_messages(measurements, None, False, False)
+
+    assert len(messages) == 2 * len(runtime.agent_ids)
+    expected_tag = step_tag(runtime.episode_id, runtime.sim_step)
+    assert all(m.to_dict()["tag"] == expected_tag for m in messages)
+    for rl_message in messages[1::2]:
+        assert set(rl_message.values["RLInfo"]) == {
+            "episode_id",
+            "step_id",
+            "parent_step",
+            "terminated",
+            "truncated",
+            "is_action_fresh",
+        }
 
 
 def test_unknown_edge_is_rejected(runtime):

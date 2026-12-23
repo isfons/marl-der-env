@@ -41,16 +41,39 @@ def test_non_finite_values_become_null_and_flags_become_floats():
     assert values["RLInfo"]["terminated"] == 1.0
 
 
-def test_positional_actuation_is_parsed_as_sent():
+def test_tagged_actuation_is_parsed_as_sent():
     line = (
         '{"type":"actuation","edge":"house0","timestamp":"' + TS + '",'
-        '"values":{"EVBattery":[0.5,1,3]}}'
+        '"tag":{"episode_id":1,"step_id":3},"values":{"EVBattery":[0.5]}}'
     )
 
     message = parse_line(line)
 
     assert message.type == "actuation"
-    assert message.values == {"EVBattery": [0.5, 1, 3]}
+    assert message.values == {"EVBattery": [0.5]}
+    assert message.tag == {"episode_id": 1, "step_id": 3}
+
+
+def test_tag_round_trips():
+    tag = {"episode_id": 1, "step_id": 5}
+    message = SimEdgeMessage.build("measurement", "house0", {}, TS, tag=tag)
+
+    assert message.to_dict()["tag"] == tag
+    assert parse_line(message.to_line()).tag == tag
+
+
+def test_untagged_message_has_no_tag_key():
+    assert "tag" not in SimEdgeMessage.build("measurement", "house0", {}, TS).to_dict()
+
+
+@pytest.mark.parametrize("tag", ["", ',"tag":null'], ids=["missing", "null"])
+def test_missing_or_null_tag_parses_as_none(tag):
+    line = (
+        '{"type":"actuation","edge":"house0","timestamp":"' + TS + '"'
+        + tag + ',"values":{"EVBattery":[0.5]}}'
+    )
+
+    assert parse_line(line).tag is None
 
 
 @pytest.mark.parametrize(
@@ -64,6 +87,7 @@ def test_positional_actuation_is_parsed_as_sent():
         '{"type":"actuation","edge":"house0","timestamp":"t","values":[]}',
         '{"type":"actuation","edge":0,"timestamp":"t","values":{}}',
         '{"type":"actuation","edge":"house0","values":{}}',
+        '{"type":"actuation","edge":"house0","timestamp":"t","values":{},"tag":[1]}',
     ],
 )
 def test_malformed_lines_are_skipped(line):
