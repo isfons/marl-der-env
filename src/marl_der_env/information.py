@@ -46,7 +46,7 @@ def read_forecast_file(
     if not Path(path).exists():
         raise FileNotFoundError(
             f"Forecast file {path} does not exist. "
-            "Generate it with run_forecaster_training.py."
+            "Generate it with scripts/data/run_forecast_generation.py."
         )
     with np.load(path, allow_pickle=False) as data:
         metadata = json.loads(data["metadata_json"].item())
@@ -56,7 +56,7 @@ def read_forecast_file(
             raise ValueError(
                 f"Forecast file {path} does not cover the environment's hours "
                 f"({index[0]} .. {index[-1]}); it covers {file_index[0]} .. "
-                f"{file_index[-1]}. Regenerate it with run_forecaster_training.py."
+                f"{file_index[-1]}. Regenerate it with scripts/data/run_forecast_generation.py."
             )
         if metadata.get("horizon") != horizon:
             raise ValueError(
@@ -67,7 +67,7 @@ def read_forecast_file(
         if missing:
             raise ValueError(
                 f"Forecast file {path} has missing forecasts for: {missing}. "
-                "Regenerate it with run_forecaster_training.py."
+                "Regenerate it with scripts/data/run_forecast_generation.py."
             )
         missing = sorted(set(prosumer_ids) - set(metadata["prosumer_ids"]))
         if missing:
@@ -124,7 +124,7 @@ def check_forecast_leakage(
     if development_end is None:
         raise ValueError(
             f"Forecast file {path} does not record its development_end; "
-            "regenerate it with run_forecaster_training.py."
+            "regenerate it with scripts/data/run_forecast_generation.py."
         )
     development_end = pd.Timestamp(development_end)
     if first_evaluation_time.tzinfo is None:
@@ -133,5 +133,5 @@ def check_forecast_leakage(
         raise ValueError(
             f"Forecast file {path} was trained on data up to {development_end}, "
             f"which overlaps the held-out block starting {first_evaluation_time}. "
-            "Regenerate it with run_forecaster_training.py."
+            "Regenerate it with scripts/data/run_forecast_generation.py."
         )

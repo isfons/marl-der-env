@@ -1,18 +1,16 @@
 """Simulator <-> Edge message contract.
 
 This module defines *only* the newline-delimited JSON messages exchanged
-between this simulator and an HP2C-DT edge node (see SimBridgeComm.py in the hp2cdt
-repository).
+between this simulator and an HP2C-DT edge node (see EnvironmentComm.java
+in the hp2cdt repository).
 
 Format: Newline-delimited UTF-8 JSON
 
-    {"type": "measurement", "edge": "house_017",
-     "timestamp": "2026-07-01T12:00:00.000Z",
-     "values": {"PV1": [3.2], "EV1": [7.0, 0.48], "MainMeter": [1.21]}}
-
-    {"type": "actuation", "edge": "house_017",
-     "timestamp": "2026-07-01T12:00:00.050Z",
-     "values": {"EVCharger1": [7.0], "MainBreaker": [0.0]}}
+    {"type": "measurement"|"actuation",
+     "edge": <edge_label>,
+     "tag": {"episode_id": <episode_id>, "step_id": <step_id>},
+     "timestamp": <ISO-8601 UTC timestamp>,
+     "values": {<device_label>: {<signal_label>: [<value>, ...], ...}, ...}}
 """
 
 import json
@@ -71,6 +69,8 @@ class SimEdgeMessage:
         Edge label.
     timestamp : str
         ISO-8601 UTC timestamp.
+    tag: dict[str, int | None], optional
+        Metadata about the message including episode and step IDs, echoed by the edge.
     values : dict[str, list[float | None]]
         Map device labels to values.
     """
@@ -79,9 +79,11 @@ class SimEdgeMessage:
     edge: str
     timestamp: str
     values: dict[str, dict[str, list[float | None]]] = field(default_factory=dict)
+    tag: dict[str, int] | None = None
 
     def to_dict(self) -> dict:
-        return {
+        """Convert the message to a dictionary."""
+        msg_dict = {
             "type": self.type,
             "edge": self.edge,
             "timestamp": self.timestamp,
@@ -92,6 +94,9 @@ class SimEdgeMessage:
                 for device, signals in self.values.items()
             },
         }
+        if self.tag is not None:
+            msg_dict["tag"] = self.tag
+        return msg_dict
 
     def to_json(self) -> str:
         """Convert the message to a JSON string."""
@@ -108,6 +113,8 @@ class SimEdgeMessage:
         edge: str,
         values: dict[str, dict[str, list]],
         timestamp: str | None = None,
+        *,
+        tag: dict[str, int | None] | None = None,
     ) -> "SimEdgeMessage":
         """Convenience constructor: fills in `timestamp` with `iso_now()` if omitted."""
         return cls(
@@ -115,6 +122,7 @@ class SimEdgeMessage:
             edge=edge,
             timestamp=timestamp or iso_now(),
             values=values,
+            tag=tag,
         )
 
 
@@ -151,4 +159,9 @@ def parse_line(line: str) -> SimEdgeMessage | None:
     timestamp = raw.get("timestamp")
     if not isinstance(edge, str) or not isinstance(timestamp, str):
         return None
-    return SimEdgeMessage(type=msg_type, edge=edge, timestamp=timestamp, values=values)
+    tag = raw.get("tag")
+    if tag is not None and not isinstance(tag, dict):
+        return None
+    return SimEdgeMessage(
+        type=msg_type, edge=edge, timestamp=timestamp, values=values, tag=tag
+    )

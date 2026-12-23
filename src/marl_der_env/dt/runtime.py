@@ -9,7 +9,6 @@ import pandas as pd
 from numpy.typing import NDArray
 
 from marl_der_env import ACTION_COLUMNS, DERMultiAgentEnv
-from marl_der_env.constants import ACTUATION_WIRE_LEN
 from marl_der_env.dt.action_aggregator import ActionBuffer
 from marl_der_env.dt.messages import SimEdgeMessage, iso_now
 
@@ -38,7 +37,7 @@ class DigitalTwinRuntime:
         _latest_measurements (list[SimEdgeMessage]): Cached latest measurements from the environment.
         _last_action_mask (NDArray | None): Mask indicating which agents have fresh actions.
         stats (Counter[str]): Loss counters; ``stale_actions`` counts actuations dropped
-            because their echoed (episode, step) is not the current one.
+            because their tag (episode, step) is not the current one.
     """
 
     def __init__(self, config: dict):
@@ -89,7 +88,16 @@ class DigitalTwinRuntime:
         agent_id = self.edge2agent_map.get(message.edge)
         if agent_id is None:
             raise ValueError(f"No agent assigned to edge label {message.edge}")
-        columns, stamps = {}, set()
+        tag = message.tag or {}
+        episode, step = tag.get("episode_id"), tag.get("step_id")
+        if not (isinstance(episode, int) and isinstance(step, int)):
+            logger.warning(
+                "[runtime] action from %s has no episode/step tag; applying to current step",
+                message.edge,
+            )
+            episode = step = None
+
+        columns = {}
         for device, values in message.values.items():
             entry = self.actuator_index.get(device)
             if entry is None:
@@ -98,23 +106,14 @@ class DigitalTwinRuntime:
                 )
                 continue
             action_name, column = entry
-            value, episode, step = _read_actuation(values, action_name)
+            value = _read_actuation(values, action_name)
             if value is None:
                 continue
             columns[column] = value
-            stamps.add((episode, step))
 
         if not columns:
             return None
-        if len(stamps) != 1:
-            logger.warning(
-                "[runtime] received multiple episode/step stamps from %s: %s",
-                message.edge,
-                stamps,
-            )
-            return None
 
-        ((episode, step),) = stamps
         with self._step_lock:
             current = (self.episode_id, self.env.current_step)
             if episode is None:
@@ -175,14 +174,23 @@ class DigitalTwinRuntime:
                 if is_action_fresh is None
                 else bool(is_action_fresh[i]),
             }
+            tag = {"episode_id": self.episode_id, "step_id": self.env.current_step}
             messages.append(
                 SimEdgeMessage.build(
-                    "measurement", edge, measurements[agent_id], timestamp
+                    type="measurement",
+                    edge=edge,
+                    values=measurements[agent_id],
+                    timestamp=timestamp,
+                    tag=tag,
                 )
             )
             messages.append(
                 SimEdgeMessage.build(
-                    "measurement", edge, {"RLInfo": rl_info}, timestamp
+                    type="measurement",
+                    edge=edge,
+                    values={"RLInfo": rl_info},
+                    timestamp=timestamp,
+                    tag=tag,
                 )
             )
         with self._measurement_lock:
@@ -229,33 +237,19 @@ class DigitalTwinRuntime:
         return self.action_buffer.wait_complete(self.sim_step, timeout)
 
 
-def _read_actuation(
-    values: list | dict, action_name: str
-) -> tuple[float | None, int | None, int | None]:
-    """Return ``(action, episode_id, step_id)`` from one actuator's wire values.
+def _read_actuation(values: list | dict, action_name: str) -> float | None:
+    """Return ``action`` from one actuator's wire values.
 
     Accepted forms:
-
-    - ``[action, episode_id, step_id]`` (``ACTUATION_WIRE_LEN`` values): the edge echoes
-      the step it acted on, so stale actions can be dropped.
-    - ``[action]``: legacy edge without ids; the caller stamps the current step.
-    - ``{action_name: action, ...}``: named form, also without ids.
-
-    The ids are ``None`` when the edge did not send them; the action is ``None`` when
-    no usable value is present.
+    - ``[action]``: one value per actuator; the step comes from the message tag.
+    - ``{action_name: action, ...}``: named form
     """
     if isinstance(values, dict):
         value = values.get(action_name)
-        return (None if value is None else float(value)), None, None
-    if (
-        isinstance(values, list)
-        and len(values) == ACTUATION_WIRE_LEN
-        and None not in values
-    ):
-        return float(values[0]), int(values[1]), int(values[2])
+        return None if value is None else float(value)
     if isinstance(values, list) and len(values) == 1 and values[0] is not None:
-        return float(values[0]), None, None
-    return None, None, None
+        return float(values[0])
+    return None
 
 
 def _build_actuator_index(
